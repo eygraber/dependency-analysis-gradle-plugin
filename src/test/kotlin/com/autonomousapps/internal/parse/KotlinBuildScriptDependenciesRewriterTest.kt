@@ -716,6 +716,88 @@ internal class KotlinBuildScriptDependenciesRewriterTest {
       ).inOrder()
     }
 
+    @Test fun `keeps the target configuration of a project dependency`() {
+      // Given
+      val sourceFile = dir.resolve("build.gradle.kts")
+      sourceFile.writeText(
+        """
+        dependencies {
+          implementation(project(":foo", "shadow"))
+        }
+      """.trimIndent()
+      )
+      val advice = setOf(
+        Advice.ofChange(
+          coordinates = Coordinates.of(":foo"),
+          fromConfiguration = "implementation",
+          toConfiguration = "api"
+        )
+      )
+
+      // When
+      val parser = KotlinBuildScriptDependenciesRewriter.of(
+        projectType,
+        sourceSetNames,
+        sourceFile,
+        advice,
+        AdvicePrinter(
+          dslKind = DslKind.KOTLIN,
+          projectType = projectType,
+          useTypesafeProjectAccessors = false,
+        )
+      )
+
+      // Then
+      assertThat(parser.rewritten().trimmedLines()).containsExactlyElementsIn(
+        """
+        dependencies {
+          api(project(":foo", "shadow"))
+        }
+      """.trimIndent().trimmedLines()
+      ).inOrder()
+    }
+
+    @Test fun `keeps the named target configuration of a project dependency`() {
+      // Given
+      val sourceFile = dir.resolve("build.gradle.kts")
+      sourceFile.writeText(
+        """
+        dependencies {
+          implementation(project(path = ":foo", configuration = "shadow"))
+        }
+      """.trimIndent()
+      )
+      val advice = setOf(
+        Advice.ofChange(
+          coordinates = Coordinates.of(":foo"),
+          fromConfiguration = "implementation",
+          toConfiguration = "api"
+        )
+      )
+
+      // When
+      val parser = KotlinBuildScriptDependenciesRewriter.of(
+        projectType,
+        sourceSetNames,
+        sourceFile,
+        advice,
+        AdvicePrinter(
+          dslKind = DslKind.KOTLIN,
+          projectType = projectType,
+          useTypesafeProjectAccessors = false,
+        )
+      )
+
+      // Then
+      assertThat(parser.rewritten().trimmedLines()).containsExactlyElementsIn(
+        """
+        dependencies {
+          api(project(path = ":foo", configuration = "shadow"))
+        }
+      """.trimIndent().trimmedLines()
+      ).inOrder()
+    }
+
     @Nested
     inner class Ktfmt {
       @Test fun `can add a single dependency`() {
